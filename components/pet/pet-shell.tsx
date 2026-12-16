@@ -188,13 +188,13 @@ export function PetShell({
 
           {/* Columna lateral: Estado, Presencia en vivo, Código e Historial */}
           <aside className="bubble-card space-y-6 rounded-[36px] p-5 sm:p-6 lg:col-span-5">
-            <PartnerPresenceIndicator presence={presence} memberCount={memberCount} />
+            <PartnerPresenceIndicator presence={presence} memberCount={effectiveMemberCount} />
 
             <hr className="border-[#EAE2D4] dark:border-[#2D3548]" />
 
             <StatBars stats={stats} />
 
-            {memberCount < 2 && (
+            {effectiveMemberCount < 2 && (
               <>
                 <hr className="border-[#EAE2D4] dark:border-[#2D3548]" />
                 <InviteCodeBadge inviteCode={pet.invite_code} />

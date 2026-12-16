@@ -7,16 +7,19 @@ import type { PetActionRecord, PetActionType, PetRecord } from '@/types/pet';
 interface UsePetRealtimeOptions {
   initialPet: PetRecord;
   initialActions: PetActionRecord[];
+  initialMemberCount: number;
   onRemoteAction?: (actionType: PetActionType, actorId: string) => void;
 }
 
 export function usePetRealtime({
   initialPet,
   initialActions,
+  initialMemberCount,
   onRemoteAction,
 }: UsePetRealtimeOptions) {
   const [pet, setPet] = useState<PetRecord>(initialPet);
   const [actions, setActions] = useState<PetActionRecord[]>(initialActions);
+  const [memberCount, setMemberCount] = useState<number>(initialMemberCount);
 
   useEffect(() => {
     const supabase = createClient();
@@ -56,6 +59,18 @@ export function usePetRealtime({
           onRemoteAction?.(inserted.action_type, inserted.actor_id);
         }
       )
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'pet_members',
+          filter: `pet_id=eq.${initialPet.id}`,
+        },
+        () => {
+          setMemberCount((prev) => Math.max(prev, 2));
+        }
+      )
       .subscribe();
 
     return () => {
@@ -63,5 +78,5 @@ export function usePetRealtime({
     };
   }, [initialPet.id, onRemoteAction]);
 
-  return { pet, setPet, actions, setActions };
+  return { pet, setPet, actions, setActions, memberCount };
 }

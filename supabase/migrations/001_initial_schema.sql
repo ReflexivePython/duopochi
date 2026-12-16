@@ -233,4 +233,10 @@ begin
   ) then
     alter publication supabase_realtime add table public.pet_actions;
   end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'pet_members'
+  ) then
+    alter publication supabase_realtime add table public.pet_members;
+  end if;
 end $$;
