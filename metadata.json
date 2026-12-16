@@ -1,0 +1,6 @@
+{
+  "name": "DuoPochi",
+  "description": "Mascota virtual compartida en 3D y burbujas 2.5D para cuidar en pareja en tiempo real.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
