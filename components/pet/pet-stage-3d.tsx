@@ -17,6 +17,7 @@ interface PetStage3DProps {
   actionTriggerId: number;
   onPetTap?: () => void;
   interactive?: boolean;
+  paused?: boolean;
   className?: string;
 }
 
@@ -55,10 +56,13 @@ export function PetStage3D({
   actionTriggerId,
   onPetTap,
   interactive = true,
+  paused = false,
   className = '',
 }: PetStage3DProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const moodRef = useRef<PetMood>(mood);
+  const pausedRef = useRef<boolean>(paused);
+  const resumeLoopRef = useRef<(() => void) | null>(null);
   const actionRef = useRef<{ type: PetActionType | null; timer: number }>({
     type: null,
     timer: 0,
@@ -70,6 +74,13 @@ export function PetStage3D({
   useEffect(() => {
     moodRef.current = mood;
   }, [mood]);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) {
+      resumeLoopRef.current?.();
+    }
+  }, [paused]);
 
   useEffect(() => {
     onPetTapRef.current = onPetTap;
@@ -130,8 +141,10 @@ export function PetStage3D({
     scene.fog = fog;
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    const roomEnv = new RoomEnvironment();
+    const envTex = pmremGenerator.fromScene(roomEnv, 0.04).texture;
     scene.environment = envTex;
+    roomEnv.dispose();
     pmremGenerator.dispose();
 
     const width = container.clientWidth || 360;
@@ -332,9 +345,18 @@ export function PetStage3D({
 
     let frameId = 0;
     let disposed = false;
+    let isRunning = false;
     const clock = new THREE.Clock();
 
+    function shouldPause(): boolean {
+      return disposed || pausedRef.current || document.hidden;
+    }
+
     function afterDraw(cb: () => void) {
+      if (shouldPause()) {
+        isRunning = false;
+        return;
+      }
       const gl = renderer.getContext() as WebGL2RenderingContext;
       if (!gl || typeof gl.fenceSync !== 'function') {
         frameId = window.setTimeout(cb, 80);
@@ -343,7 +365,11 @@ export function PetStage3D({
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       const poll = () => {
-        if (disposed) return;
+        if (shouldPause()) {
+          if (sync) gl.deleteSync(sync);
+          isRunning = false;
+          return;
+        }
         const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
         if (state === gl.UNSIGNALED) {
           frameId = window.setTimeout(poll, 5);
@@ -356,7 +382,11 @@ export function PetStage3D({
     }
 
     function tick() {
-      if (disposed) return;
+      if (shouldPause()) {
+        isRunning = false;
+        return;
+      }
+      isRunning = true;
       const delta = Math.min(clock.getDelta(), 0.05);
       const t = clock.getElapsedTime();
 
@@ -476,10 +506,31 @@ export function PetStage3D({
       }
     }
 
-    tick();
+    const resumeLoop = () => {
+      if (isRunning || shouldPause()) return;
+      clock.getDelta();
+      tick();
+    };
+    resumeLoopRef.current = resumeLoop;
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        resumeLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Render one initial frame so the stage is never blank even if mounted paused
+    if (shouldPause()) {
+      renderer.render(scene, camera);
+    } else {
+      tick();
+    }
 
     return () => {
       disposed = true;
+      resumeLoopRef.current = null;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       themeObserver.disconnect();
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);

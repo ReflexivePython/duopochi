@@ -112,6 +112,28 @@ export function FlappyPetGame({ species, petName, onExit }: FlappyPetGameProps) 
 
     let frameId = 0;
     let lastTime = performance.now();
+    let isDark = document.documentElement.classList.contains('dark');
+
+    const themeObserver = new MutationObserver(() => {
+      isDark = document.documentElement.classList.contains('dark');
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+
+    const skyGradDark = ctx.createLinearGradient(0, 0, 0, LOGICAL_H - GROUND_H);
+    skyGradDark.addColorStop(0, '#182235');
+    skyGradDark.addColorStop(1, '#263652');
+
+    const skyGradLight = ctx.createLinearGradient(0, 0, 0, LOGICAL_H - GROUND_H);
+    skyGradLight.addColorStop(0, '#B9DFEE');
+    skyGradLight.addColorStop(1, '#E2F2E9');
+
+    const pipeGrad = ctx.createLinearGradient(0, 0, PIPE_W, 0);
+    pipeGrad.addColorStop(0, '#5AD4A8');
+    pipeGrad.addColorStop(0.32, '#34BF8E');
+    pipeGrad.addColorStop(1, '#208964');
 
     const triggerGameOver = () => {
       const st = stateRef.current;
@@ -153,7 +175,6 @@ export function FlappyPetGame({ species, petName, onExit }: FlappyPetGameProps) 
       const st = stateRef.current;
       st.elapsed += dt;
 
-      const isDark = document.documentElement.classList.contains('dark');
       const speed = 158 + Math.min(st.score * 3.5, 95);
 
       if (st.phase === 'playing') {
@@ -207,16 +228,8 @@ export function FlappyPetGame({ species, petName, onExit }: FlappyPetGameProps) 
         st.petY = LOGICAL_H * 0.44 + Math.sin(st.elapsed * 3.4) * 10;
       }
 
-      // 1. Sky gradient
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H - GROUND_H);
-      if (isDark) {
-        skyGrad.addColorStop(0, '#182235');
-        skyGrad.addColorStop(1, '#263652');
-      } else {
-        skyGrad.addColorStop(0, '#B9DFEE');
-        skyGrad.addColorStop(1, '#E2F2E9');
-      }
-      ctx.fillStyle = skyGrad;
+      // 1. Cached sky gradient
+      ctx.fillStyle = isDark ? skyGradDark : skyGradLight;
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
       // Soft drifting clouds
@@ -240,46 +253,47 @@ export function FlappyPetGame({ species, petName, onExit }: FlappyPetGameProps) 
         ctx.fill();
       }
 
-      // 2. 2.5D Bubble Pipes
+      // 2. 2.5D Bubble Pipes (reusing a single cached gradient via translation)
+      ctx.fillStyle = pipeGrad;
+      ctx.strokeStyle = '#1B6E50';
+      ctx.lineWidth = 2.5;
       for (const p of st.pipes) {
         const topH = p.gapY - p.gapH / 2;
         const botY = p.gapY + p.gapH / 2;
         const botH = LOGICAL_H - GROUND_H - botY;
 
-        const pipeGrad = ctx.createLinearGradient(p.x, 0, p.x + PIPE_W, 0);
-        pipeGrad.addColorStop(0, '#5AD4A8');
-        pipeGrad.addColorStop(0.32, '#34BF8E');
-        pipeGrad.addColorStop(1, '#208964');
+        ctx.save();
+        ctx.translate(p.x, 0);
 
         // Top pipe body
         ctx.fillStyle = pipeGrad;
-        ctx.strokeStyle = '#1B6E50';
-        ctx.lineWidth = 2.5;
-        drawRoundedRect(p.x, -12, PIPE_W, Math.max(12, topH + 12), 10);
+        drawRoundedRect(0, -12, PIPE_W, Math.max(12, topH + 12), 10);
         ctx.fill();
         ctx.stroke();
 
         // Top pipe cap
-        drawRoundedRect(p.x - 5, topH - 22, PIPE_W + 10, 22, 9);
+        drawRoundedRect(-5, topH - 22, PIPE_W + 10, 22, 9);
         ctx.fill();
         ctx.stroke();
 
         // Bottom pipe body
-        drawRoundedRect(p.x, botY, PIPE_W, Math.max(12, botH + 12), 10);
+        drawRoundedRect(0, botY, PIPE_W, Math.max(12, botH + 12), 10);
         ctx.fill();
         ctx.stroke();
 
         // Bottom pipe cap
-        drawRoundedRect(p.x - 5, botY, PIPE_W + 10, 22, 9);
+        drawRoundedRect(-5, botY, PIPE_W + 10, 22, 9);
         ctx.fill();
         ctx.stroke();
 
         // Specular highlight stripe
         ctx.fillStyle = 'rgba(255,255,255,0.28)';
-        ctx.fillRect(p.x + 10, Math.max(0, botY + 26), 8, Math.max(0, botH - 26));
+        ctx.fillRect(10, Math.max(0, botY + 26), 8, Math.max(0, botH - 26));
         if (topH > 26) {
-          ctx.fillRect(p.x + 10, 0, 8, topH - 26);
+          ctx.fillRect(10, 0, 8, topH - 26);
         }
+
+        ctx.restore();
       }
 
       // 3. Ground strip
@@ -315,7 +329,10 @@ export function FlappyPetGame({ species, petName, onExit }: FlappyPetGameProps) 
     };
 
     frameId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frameId);
+    return () => {
+      cancelAnimationFrame(frameId);
+      themeObserver.disconnect();
+    };
   }, [species]);
 
   return (

@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { Moon, Sun } from 'lucide-react';
+import { uiSfx } from '@/lib/games/sound-fx';
 
 function subscribe(callback: () => void) {
   const observer = new MutationObserver(callback);
@@ -20,6 +21,7 @@ export function ThemeToggle() {
   const isDark = useSyncExternalStore(subscribe, getSnapshot, () => false);
 
   const toggleTheme = () => {
+    uiSfx.toggle();
     const nextDark = !isDark;
     document.documentElement.classList.toggle('dark', nextDark);
     try {

@@ -195,6 +195,23 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
 
     let frameId = 0;
     let lastTime = performance.now();
+    let isDark = document.documentElement.classList.contains('dark');
+
+    const themeObserver = new MutationObserver(() => {
+      isDark = document.documentElement.classList.contains('dark');
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+
+    const skyGradDark = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+    skyGradDark.addColorStop(0, '#141B29');
+    skyGradDark.addColorStop(1, '#26344C');
+
+    const skyGradLight = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+    skyGradLight.addColorStop(0, '#9AD3F0');
+    skyGradLight.addColorStop(1, '#E6F2D9');
 
     const finishGame = (reason: EndReason) => {
       const st = stateRef.current;
@@ -223,7 +240,6 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
       lastTime = now;
       const st = stateRef.current;
       const ctrl = controlsRef.current;
-      const isDark = document.documentElement.classList.contains('dark');
 
       if (st.phase === 'playing') {
         populateAhead();
@@ -373,16 +389,8 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
       const camX = st.carX - 155;
       const camY = st.carY - 190;
 
-      // Sky background
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-      if (isDark) {
-        skyGrad.addColorStop(0, '#141B29');
-        skyGrad.addColorStop(1, '#26344C');
-      } else {
-        skyGrad.addColorStop(0, '#9AD3F0');
-        skyGrad.addColorStop(1, '#E6F2D9');
-      }
-      ctx.fillStyle = skyGrad;
+      // Cached sky gradient
+      ctx.fillStyle = isDark ? skyGradDark : skyGradLight;
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
       // Sun / Moon
@@ -666,7 +674,10 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
     };
 
     frameId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frameId);
+    return () => {
+      cancelAnimationFrame(frameId);
+      themeObserver.disconnect();
+    };
   }, [populateAhead, species]);
 
   const setGas = (pressed: boolean) => {

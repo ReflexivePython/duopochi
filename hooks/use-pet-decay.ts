@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { calculateDecayedStats, derivePetMood } from '@/lib/pet/decay';
 import type { PetMood, PetStats } from '@/types/pet';
 
@@ -26,10 +26,19 @@ export function usePetDecay(
     };
   }, [lastUpdatedAt, intervalMs]);
 
-  const stats = calculateDecayedStats(baseStats, lastUpdatedAt, new Date(nowMs));
-
-  return {
-    stats,
-    mood: derivePetMood(stats),
-  };
+  return useMemo(() => {
+    const stats = calculateDecayedStats(
+      {
+        hunger: baseStats.hunger,
+        happiness: baseStats.happiness,
+        energy: baseStats.energy,
+      },
+      lastUpdatedAt,
+      new Date(nowMs)
+    );
+    return {
+      stats,
+      mood: derivePetMood(stats),
+    };
+  }, [baseStats.hunger, baseStats.happiness, baseStats.energy, lastUpdatedAt, nowMs]);
 }

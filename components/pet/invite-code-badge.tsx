@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { uiSfx } from '@/lib/games/sound-fx';
 
 interface InviteCodeBadgeProps {
   inviteCode: string;
@@ -14,6 +15,7 @@ export function InviteCodeBadge({ inviteCode }: InviteCodeBadgeProps) {
     try {
       await navigator.clipboard.writeText(inviteCode);
       setCopied(true);
+      uiSfx.copy();
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       setCopied(false);

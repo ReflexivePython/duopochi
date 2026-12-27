@@ -16,6 +16,8 @@ import { ActionHistoryFeed } from './action-history-feed';
 import { MiniGamesHub } from '@/components/games/mini-games-hub';
 import { PWAInstallButton } from '@/components/pwa/install-banner';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
+import { SoundToggle } from '@/components/theme/sound-toggle';
+import { petSfx } from '@/lib/games/sound-fx';
 import type { PetActionRecord, PetActionType, PetRecord } from '@/types/pet';
 
 interface PetShellProps {
@@ -44,6 +46,7 @@ export function PetShell({
       if (actorId !== currentUserId) {
         setActiveAction(actionType);
         setActionTriggerId((n) => n + 1);
+        petSfx.partnerAction();
       }
     },
     [currentUserId]
@@ -85,6 +88,8 @@ export function PetShell({
       if (actionType === 'play') {
         setGamesOpen(true);
       }
+
+      petSfx.playAction(actionType);
 
       if (isPending) return;
       setErrorMsg(null);
@@ -141,6 +146,9 @@ export function PetShell({
     [currentDisplayName, currentUserId, isPending, pet.energy, pet.happiness, pet.hunger, pet.id, pet.last_updated_at, setActions, setPet]
   );
 
+  const handlePetTap = useCallback(() => handleAction('pet'), [handleAction]);
+  const handleCloseGames = useCallback(() => setGamesOpen(false), []);
+
   return (
     <div className="min-h-screen bg-[#F6F3EC] text-[#2B231D] dark:bg-[#151922] dark:text-[#F4EFE6]">
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-4 py-4 sm:px-8">
@@ -152,7 +160,8 @@ export function PetShell({
           <span aria-hidden="true">·</span>
           <span>{moodInfo.label}</span>
         </div>
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <SoundToggle />
           <ThemeToggle />
           <PWAInstallButton />
         </div>
@@ -182,7 +191,8 @@ export function PetShell({
                 mood={mood}
                 activeAction={activeAction}
                 actionTriggerId={actionTriggerId}
-                onPetTap={() => handleAction('pet')}
+                paused={gamesOpen}
+                onPetTap={handlePetTap}
               />
             </div>
 
@@ -231,7 +241,7 @@ export function PetShell({
         open={gamesOpen}
         species={pet.species}
         petName={pet.name}
-        onClose={() => setGamesOpen(false)}
+        onClose={handleCloseGames}
       />
     </div>
   );

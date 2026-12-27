@@ -159,22 +159,23 @@ export async function performPetActionAction(input: {
     return { ok: false, error: 'Sesión expirada. Recarga la página.' };
   }
 
-  const { data: member } = await supabase
-    .from('pet_members')
-    .select('display_name')
-    .eq('pet_id', input.petId)
-    .eq('user_id', user.id)
-    .maybeSingle();
+  const [{ data: member }, { data: currentPet, error: fetchError }] = await Promise.all([
+    supabase
+      .from('pet_members')
+      .select('display_name')
+      .eq('pet_id', input.petId)
+      .eq('user_id', user.id)
+      .maybeSingle(),
+    supabase
+      .from('pets')
+      .select('*')
+      .eq('id', input.petId)
+      .single(),
+  ]);
 
   if (!member) {
     return { ok: false, error: 'No perteneces a esta mascota.' };
   }
-
-  const { data: currentPet, error: fetchError } = await supabase
-    .from('pets')
-    .select('*')
-    .eq('id', input.petId)
-    .single();
 
   if (fetchError || !currentPet) {
     return { ok: false, error: 'No se pudo cargar el estado de la mascota.' };

@@ -7,6 +7,8 @@ import { JoinPetForm } from './join-pet-form';
 import { PetStage3D } from '@/components/pet/pet-stage-3d';
 import { PWAInstallButton } from '@/components/pwa/install-banner';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
+import { SoundToggle } from '@/components/theme/sound-toggle';
+import { gameSfx, petSfx } from '@/lib/games/sound-fx';
 import { useAnonymousAuth } from '@/hooks/use-anonymous-auth';
 import type { PetActionType, PetSpecies } from '@/types/pet';
 
@@ -22,6 +24,7 @@ export function OnboardingShell({ supabaseConfigured }: OnboardingShellProps) {
   const [previewTrigger, setPreviewTrigger] = useState(0);
 
   const handlePreviewTap = () => {
+    petSfx.pet();
     setPreviewAction('pet');
     setPreviewTrigger((n) => n + 1);
   };
@@ -37,7 +40,8 @@ export function OnboardingShell({ supabaseConfigured }: OnboardingShellProps) {
           <span aria-hidden="true">·</span>
           <span className="whitespace-nowrap shrink-0">Sincronización en vivo</span>
         </nav>
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <SoundToggle />
           <ThemeToggle />
           <PWAInstallButton />
         </div>
@@ -85,7 +89,10 @@ export function OnboardingShell({ supabaseConfigured }: OnboardingShellProps) {
               <div className="bubble-inset mt-4 grid grid-cols-2 gap-2 rounded-full p-1.5">
                 <button
                   type="button"
-                  onClick={() => setMode('create')}
+                  onClick={() => {
+                    gameSfx.tap();
+                    setMode('create');
+                  }}
                   className={`min-h-[44px] rounded-full px-3 text-sm font-semibold whitespace-nowrap transition-all ${
                     mode === 'create'
                       ? 'bubble-btn bubble-btn-cream text-[#2B231D] dark:text-[#F4EFE6]'
@@ -96,7 +103,10 @@ export function OnboardingShell({ supabaseConfigured }: OnboardingShellProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMode('join')}
+                  onClick={() => {
+                    gameSfx.tap();
+                    setMode('join');
+                  }}
                   className={`min-h-[44px] rounded-full px-3 text-sm font-semibold whitespace-nowrap transition-all ${
                     mode === 'join'
                       ? 'bubble-btn bubble-btn-cream text-[#2B231D] dark:text-[#F4EFE6]'
