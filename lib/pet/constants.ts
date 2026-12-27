@@ -25,11 +25,11 @@ export const ACTION_DELTAS: Record<
     feedText: 'le dio de comer',
   },
   play: {
-    hunger: -7,
+    hunger: 0,
     happiness: 24,
-    energy: -12,
+    energy: -8,
     label: 'Jugar',
-    feedText: 'jugó con la pelota',
+    feedText: 'jugó minijuegos',
   },
   sleep: {
     hunger: -4,

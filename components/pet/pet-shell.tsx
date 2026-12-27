@@ -13,6 +13,7 @@ import { ActionButtons } from './action-buttons';
 import { PartnerPresenceIndicator } from './partner-presence-indicator';
 import { InviteCodeBadge } from './invite-code-badge';
 import { ActionHistoryFeed } from './action-history-feed';
+import { MiniGamesHub } from '@/components/games/mini-games-hub';
 import { PWAInstallButton } from '@/components/pwa/install-banner';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import type { PetActionRecord, PetActionType, PetRecord } from '@/types/pet';
@@ -34,6 +35,7 @@ export function PetShell({
 }: PetShellProps) {
   const [activeAction, setActiveAction] = useState<PetActionType | null>(null);
   const [actionTriggerId, setActionTriggerId] = useState(0);
+  const [gamesOpen, setGamesOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -47,9 +49,16 @@ export function PetShell({
     [currentUserId]
   );
 
-  const { pet, setPet, actions, setActions } = usePetRealtime({
+  const {
+    pet,
+    setPet,
+    actions,
+    setActions,
+    memberCount: liveMemberCount,
+  } = usePetRealtime({
     initialPet,
     initialActions,
+    initialMemberCount: memberCount,
     onRemoteAction: handleRemoteAction,
   });
 
@@ -63,10 +72,20 @@ export function PetShell({
   );
 
   const presence = usePetPresence(pet.id, currentUserId, currentDisplayName);
+  const hasPartnerActivity = actions.some((a) => a.actor_id !== currentUserId);
+  const effectiveMemberCount = Math.max(
+    liveMemberCount,
+    presence.partnerOnline || presence.onlineCount >= 2 ? 2 : 1,
+    hasPartnerActivity ? 2 : 1
+  );
   const moodInfo = MOOD_LABELS[mood];
 
   const handleAction = useCallback(
     (actionType: PetActionType) => {
+      if (actionType === 'play') {
+        setGamesOpen(true);
+      }
+
       if (isPending) return;
       setErrorMsg(null);
       setActiveAction(actionType);
@@ -207,6 +226,13 @@ export function PetShell({
           </aside>
         </div>
       </main>
+
+      <MiniGamesHub
+        open={gamesOpen}
+        species={pet.species}
+        petName={pet.name}
+        onClose={() => setGamesOpen(false)}
+      />
     </div>
   );
 }
