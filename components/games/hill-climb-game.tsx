@@ -23,8 +23,8 @@ interface Obstacle {
 
 const LOGICAL_W = 540;
 const LOGICAL_H = 340;
-const WHEEL_BASE = 54;
-const WHEEL_R = 14;
+const WHEEL_BASE = 74;
+const WHEEL_R = 13.5;
 const STORAGE_KEY = 'duopochi-hill-best';
 
 function loadBest(): number {
@@ -38,16 +38,17 @@ function loadBest(): number {
 
 /**
  * Deterministic infinite rolling terrain heightfield (y increases downward).
+ * Tuned for smooth, playable hills that reward steady throttle over flipping traps.
  */
 function terrainHeightAt(x: number): number {
-  const distFactor = Math.min(Math.max(0, x) / 3600, 1);
-  const amp = 1 + distFactor * 0.68;
-  const h =
-    238 +
-    Math.sin(x * 0.0046) * (36 * amp) +
-    Math.sin(x * 0.0112 + 1.3) * (20 * amp) +
-    Math.sin(x * 0.023 + 2.7) * (8 * (0.6 + distFactor * 0.8));
-  return h;
+  const distFactor = Math.min(Math.max(0, x) / 4200, 1);
+  const amp = 1 + distFactor * 0.42;
+  return (
+    242 +
+    Math.sin(x * 0.0044) * (31 * amp) +
+    Math.sin(x * 0.0108 + 1.3) * (15 * amp) +
+    Math.sin(x * 0.021 + 2.7) * (5 * (0.6 + distFactor * 0.6))
+  );
 }
 
 function terrainSlopeAt(x: number): number {
@@ -74,7 +75,7 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
   const stateRef = useRef({
     phase: 'ready' as Phase,
     carX: 80,
-    carY: terrainHeightAt(80) - WHEEL_R - 8,
+    carY: terrainHeightAt(80) - WHEEL_R - 7,
     vx: 0,
     vy: 0,
     angle: 0,
@@ -89,7 +90,7 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
     fuelCans: [] as FuelCan[],
     obstacles: [] as Obstacle[],
     nextFuelX: 430,
-    nextObsX: 540,
+    nextObsX: 600,
     hudTimer: 0,
   });
 
@@ -111,12 +112,11 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
       st.obstacles.push({
         x: st.nextObsX,
         kind,
-        radius: kind === 'rock' ? 14 : 11,
+        radius: kind === 'rock' ? 12.5 : 10,
         hit: false,
       });
-      st.nextObsX += 310 + Math.random() * 230;
+      st.nextObsX += 340 + Math.random() * 240;
     }
-    // Prune far behind
     const behind = st.carX - 300;
     st.fuelCans = st.fuelCans.filter((c) => c.x > behind);
     st.obstacles = st.obstacles.filter((o) => o.x > behind);
@@ -126,7 +126,7 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
     (autoStart = false) => {
       const st = stateRef.current;
       st.carX = 80;
-      st.carY = terrainHeightAt(80) - WHEEL_R - 8;
+      st.carY = terrainHeightAt(80) - WHEEL_R - 7;
       st.vx = 0;
       st.vy = 0;
       st.angle = 0;
@@ -140,7 +140,7 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
       st.fuelCans = [];
       st.obstacles = [];
       st.nextFuelX = 430;
-      st.nextObsX = 560;
+      st.nextObsX = 600;
       st.phase = autoStart ? 'playing' : 'ready';
       controlsRef.current.gas = false;
       controlsRef.current.brake = false;
@@ -228,8 +228,8 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
       if (st.phase === 'playing') {
         populateAhead();
 
-        // Fuel consumption
-        const burnRate = ctrl.gas ? 6.2 : ctrl.brake ? 4.4 : 3.2;
+        // Fuel consumption calibrated for the steadier, grippier drive
+        const burnRate = ctrl.gas ? 5.0 : ctrl.brake ? 3.4 : 2.3;
         st.fuel = Math.max(0, st.fuel - burnRate * dt);
         const hasFuel = st.fuel > 0;
 
@@ -238,62 +238,65 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
         const groundBackY = terrainHeightAt(backX);
         const groundFrontY = terrainHeightAt(frontX);
         const groundMidY = (groundBackY + groundFrontY) * 0.5;
-        const slopeAngle = Math.atan2(groundFrontY - groundBackY, Math.max(10, frontX - backX));
+        const slopeAngle = Math.atan2(groundFrontY - groundBackY, Math.max(12, frontX - backX));
 
-        // Drive acceleration & air tilt
-        const accel = 420;
-        const brakeForce = 330;
+        // Forgiving, planted traction so driving fast rarely flips by accident
+        const accel = 295;
+        const brakeForce = 260;
 
         if (st.grounded) {
           if (hasFuel && ctrl.gas) {
             st.vx += accel * dt;
-            // Nose slightly lifts under strong acceleration
-            st.angVel -= 1.35 * dt;
+            // Gentle nose lift under throttle instead of aggressive wheelies
+            st.angVel -= 0.52 * dt;
           } else if (hasFuel && ctrl.brake) {
             st.vx -= brakeForce * dt;
-            st.angVel += 1.25 * dt;
+            st.angVel += 0.48 * dt;
           } else {
-            // Rolling friction
-            st.vx *= Math.pow(0.55, dt);
+            // Stronger tire traction / engine braking when off the pedal
+            st.vx *= Math.pow(0.32, dt);
           }
 
-          // Slope gravity component
-          st.vx += Math.sin(slopeAngle) * 320 * dt;
-          st.vx = Math.max(-165, Math.min(390, st.vx));
+          // Moderate slope gravity component
+          st.vx += Math.sin(slopeAngle) * 235 * dt;
+          st.vx = Math.max(-135, Math.min(285, st.vx));
 
-          // Smoothly align chassis to slope unless tipping strongly
+          // Firm suspension self-alignment to terrain slope
           const angleDiff = slopeAngle - st.angle;
-          st.angVel += angleDiff * 13 * dt;
-          st.angVel *= Math.pow(0.08, dt);
+          st.angVel += angleDiff * 18 * dt;
+          st.angVel *= Math.pow(0.03, dt);
         } else {
-          // Air pitch control (classic Hill Climb feel!)
-          if (ctrl.gas) st.angVel -= 4.2 * dt;
-          if (ctrl.brake) st.angVel += 4.2 * dt;
-          st.angVel *= Math.pow(0.45, dt);
+          // Smooth mid-air tilt correction
+          if (ctrl.gas) st.angVel -= 2.4 * dt;
+          if (ctrl.brake) st.angVel += 2.4 * dt;
+          // Gentle self-leveling feel in air
+          st.angVel += -Math.sin(st.angle) * 0.9 * dt;
+          st.angVel *= Math.pow(0.28, dt);
         }
 
+        // Clamp max angular spin so bumps don't cause uncontrollable cartwheels
+        st.angVel = Math.max(-2.5, Math.min(2.5, st.angVel));
+
         // Gravity & integrate motion
-        st.vy += 680 * dt;
+        st.vy += 690 * dt;
         st.carX += st.vx * dt;
         st.carY += st.vy * dt;
         st.angle += st.angVel * dt;
         st.wheelSpin += (st.vx * dt) / WHEEL_R;
 
         // Clamp left boundary
-        if (st.carX < 40) {
-          st.carX = 40;
+        if (st.carX < 46) {
+          st.carX = 46;
           st.vx = Math.max(0, st.vx);
         }
 
-        // Check ground contact for chassis bottom / wheels
+        // Ground contact check
         const rideY = groundMidY - WHEEL_R - 7;
         if (st.carY >= rideY) {
           const impactVy = st.vy;
           st.carY = rideY;
-          if (impactVy > 130) {
-            st.vy = -impactVy * 0.22;
-            // Hard landing bounce adds wobble
-            st.angVel += (Math.random() - 0.5) * 1.4;
+          if (impactVy > 195) {
+            st.vy = -impactVy * 0.14;
           } else {
             st.vy = 0;
           }
@@ -302,18 +305,18 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
           st.grounded = false;
         }
 
-        // Obstacles (rocks & logs that bounce and can flip the car)
+        // Obstacles: tactile bump & slowdown, only flipping if recklessly careless
         for (const obs of st.obstacles) {
           if (obs.hit) continue;
-          const oy = terrainHeightAt(obs.x) - obs.radius * 0.65;
+          const oy = terrainHeightAt(obs.x) - obs.radius * 0.55;
           const dx = st.carX - obs.x;
           const dy = st.carY - oy;
-          if (Math.abs(dx) < 32 && Math.abs(dy) < 28) {
+          if (Math.abs(dx) < 34 && Math.abs(dy) < 25) {
             obs.hit = true;
-            st.vy = -195;
-            st.vx *= 0.72;
-            // Kick the nose up so aggressive driving risks flipping
-            st.angVel -= (obs.kind === 'rock' ? 3.8 : 2.9) + Math.min(st.vx / 140, 2.2);
+            st.vy = -108;
+            const speedFactor = Math.min(Math.max(st.vx, 0) / 260, 1);
+            st.vx *= 0.62;
+            st.angVel -= (obs.kind === 'rock' ? 1.55 : 1.05) + speedFactor * 0.65;
             st.grounded = false;
             gameSfx.tap();
           }
@@ -323,7 +326,7 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
         for (const can of st.fuelCans) {
           if (can.collected) continue;
           const cy = terrainHeightAt(can.x) - 18;
-          if (Math.hypot(st.carX - can.x, st.carY - cy) < 38) {
+          if (Math.hypot(st.carX - can.x, st.carY - cy) < 42) {
             can.collected = true;
             st.fuel = Math.min(100, st.fuel + 42);
             st.cans += 1;
@@ -337,23 +340,23 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
           st.maxX = st.carX;
         }
 
-        // Normalize angle to [-PI, PI] for flip detection
+        // Forgiving flip detection
         const normAngle = Math.atan2(Math.sin(st.angle), Math.cos(st.angle));
-        if (Math.abs(normAngle) > 1.88 && st.grounded) {
+        if (Math.abs(normAngle) > 2.25 && st.grounded) {
           st.upsideDownTimer += dt;
-          if (st.upsideDownTimer > 0.28) {
+          if (st.upsideDownTimer > 0.42) {
             finishGame('flipped');
           }
-        } else if (Math.abs(normAngle) > 2.35) {
+        } else if (Math.abs(normAngle) > 2.65) {
           st.upsideDownTimer += dt;
-          if (st.upsideDownTimer > 0.45) {
+          if (st.upsideDownTimer > 0.65) {
             finishGame('flipped');
           }
         } else {
           st.upsideDownTimer = 0;
         }
 
-        // Out of fuel detection (after rolling to stop)
+        // Out of fuel detection
         if (st.fuel <= 0 && Math.abs(st.vx) < 12) {
           finishGame('fuel');
         }
@@ -367,7 +370,7 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
       }
 
       // --- Render ---
-      const camX = st.carX - 150;
+      const camX = st.carX - 155;
       const camY = st.carY - 190;
 
       // Sky background
@@ -404,7 +407,7 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
       ctx.save();
       ctx.translate(-camX, -camY * 0.45);
 
-      // Terrain fill (earth + lush grass cap)
+      // Terrain fill
       ctx.fillStyle = isDark ? '#3B2F2B' : '#9B6F4A';
       ctx.beginPath();
       const startWx = Math.floor(camX / 12) * 12 - 24;
@@ -417,7 +420,7 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
       ctx.closePath();
       ctx.fill();
 
-      // Thick 2.5D Grass Strip
+      // Thick Grass Strip
       ctx.strokeStyle = isDark ? '#3F8E6E' : '#4EA969';
       ctx.lineWidth = 14;
       ctx.lineCap = 'round';
@@ -431,15 +434,15 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
 
       // Obstacles (Rocks & Wooden Logs)
       for (const obs of st.obstacles) {
-        const oy = terrainHeightAt(obs.x) - obs.radius * 0.45;
+        const oy = terrainHeightAt(obs.x) - obs.radius * 0.35;
         if (obs.kind === 'rock') {
           ctx.fillStyle = isDark ? '#697489' : '#7E8791';
           ctx.strokeStyle = isDark ? '#434C5E' : '#565E66';
           ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.arc(obs.x, oy, obs.radius, Math.PI, 0);
-          ctx.lineTo(obs.x + obs.radius, oy + 6);
-          ctx.lineTo(obs.x - obs.radius, oy + 6);
+          ctx.ellipse(obs.x, oy, obs.radius * 1.15, obs.radius * 0.85, 0, Math.PI, 0);
+          ctx.lineTo(obs.x + obs.radius * 1.15, oy + 5);
+          ctx.lineTo(obs.x - obs.radius * 1.15, oy + 5);
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
@@ -458,7 +461,7 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
         }
       }
 
-      // 2.5D Red Gasoline Cans
+      // Red Gasoline Cans
       for (const can of st.fuelCans) {
         if (can.collected) continue;
         const cy = terrainHeightAt(can.x) - 24;
@@ -466,10 +469,8 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
         ctx.save();
         ctx.translate(can.x, cy);
         ctx.rotate(slope);
-        // Handle
         ctx.fillStyle = '#B83328';
         ctx.fillRect(-6, -15, 12, 6);
-        // Body
         ctx.fillStyle = '#F25547';
         ctx.strokeStyle = '#A1271E';
         ctx.lineWidth = 2.5;
@@ -477,7 +478,6 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
         ctx.roundRect(-12, -10, 24, 24, 5);
         ctx.fill();
         ctx.stroke();
-        // Shine + F mark
         ctx.fillStyle = 'rgba(255,255,255,0.32)';
         ctx.fillRect(-8, -6, 5, 16);
         ctx.fillStyle = '#FFFFFF';
@@ -487,67 +487,175 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
         ctx.restore();
       }
 
-      // 2.5D Car + Current Pet Driver
+      // --- Sleek Stretched Rally Buggy + Current Pet Driver ---
       ctx.save();
       ctx.translate(st.carX, st.carY);
       ctx.rotate(st.angle);
 
-      // Pet peeking above the chassis seat
-      drawPetSprite2D(ctx, species, -4, -22, 13, {
-        tilt: 0,
-        flapPhase: st.wheelSpin * 0.35,
-        blink: st.phase === 'gameover',
-      });
+      // Exhaust puff when accelerating
+      if (st.phase === 'playing' && ctrl.gas && st.fuel > 0) {
+        const puffPhase = (now * 0.012) % 1;
+        ctx.fillStyle = isDark
+          ? `rgba(210, 220, 240, ${(1 - puffPhase) * 0.45})`
+          : `rgba(255, 255, 255, ${(1 - puffPhase) * 0.65})`;
+        ctx.beginPath();
+        ctx.arc(-52 - puffPhase * 18, 2 - puffPhase * 9, 4 + puffPhase * 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-      // Car body (2.5D coral jeep)
-      ctx.fillStyle = '#F26B5B';
-      ctx.strokeStyle = '#BD4234';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.roundRect(-34, -14, 68, 22, 9);
-      ctx.fill();
-      ctx.stroke();
-
-      // Gloss highlight strip
-      ctx.fillStyle = 'rgba(255,255,255,0.28)';
-      ctx.beginPath();
-      ctx.roundRect(-28, -11, 56, 6, 3);
-      ctx.fill();
-
-      // Rollbar / windshield
+      // Suspension struts connecting chassis to axles
       ctx.strokeStyle = '#4A3F37';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(10, -14);
-      ctx.lineTo(18, -28);
-      ctx.lineTo(20, -14);
+      ctx.moveTo(-29, 2);
+      ctx.lineTo(-34, 11);
+      ctx.moveTo(29, 2);
+      ctx.lineTo(34, 11);
       ctx.stroke();
 
-      // Headlight
-      ctx.fillStyle = '#FFE082';
+      // Rear exhaust pipe
+      ctx.fillStyle = '#565E66';
+      ctx.strokeStyle = '#333940';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(33, -4, 4, 0, Math.PI * 2);
+      ctx.roundRect(-51, -1, 10, 5, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Sporty rear spoiler
+      ctx.strokeStyle = '#BD4234';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-40, -6);
+      ctx.lineTo(-44, -17);
+      ctx.stroke();
+      ctx.fillStyle = '#FF8A7A';
+      ctx.beginPath();
+      ctx.roundRect(-50, -20, 14, 4.5, 2.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pet driver seated neatly in open cockpit
+      drawPetSprite2D(ctx, species, -6, -15, 11.5, {
+        tilt: 0,
+        flapPhase: st.wheelSpin * 0.3,
+        blink: st.phase === 'gameover',
+      });
+
+      // Curved sleek rollbar & angled windshield
+      ctx.strokeStyle = '#3D352E';
+      ctx.lineWidth = 2.8;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-20, -6);
+      ctx.quadraticCurveTo(-18, -26, 2, -25);
+      ctx.lineTo(14, -7);
+      ctx.stroke();
+
+      // Tinted windshield pane
+      ctx.fillStyle = 'rgba(180, 232, 255, 0.55)';
+      ctx.beginPath();
+      ctx.moveTo(3, -24);
+      ctx.lineTo(14, -7);
+      ctx.lineTo(6, -7);
+      ctx.closePath();
       ctx.fill();
 
-      // Two spinning wheels
-      [-23, 23].forEach((wx) => {
+      // Aerodynamic stretched body silhouette (sleek hood, low tail, flared wheel arches)
+      ctx.fillStyle = '#F26B5B';
+      ctx.strokeStyle = '#A8382B';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-45, 5);
+      ctx.lineTo(-45, -3);
+      ctx.quadraticCurveTo(-43, -9, -32, -9);
+      ctx.lineTo(-14, -8);
+      ctx.lineTo(-10, -3);
+      ctx.lineTo(8, -3);
+      ctx.lineTo(13, -8);
+      ctx.quadraticCurveTo(36, -7, 45, -1);
+      ctx.quadraticCurveTo(48, 2, 46, 6);
+      ctx.lineTo(39, 6);
+      ctx.quadraticCurveTo(34, -5, 27, 6);
+      ctx.lineTo(-24, 6);
+      ctx.quadraticCurveTo(-32, -5, -39, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cream racing stripe along flank
+      ctx.fillStyle = 'rgba(255, 245, 230, 0.85)';
+      ctx.beginPath();
+      ctx.moveTo(-36, -1);
+      ctx.lineTo(38, 0);
+      ctx.lineTo(38, 3);
+      ctx.lineTo(-36, 2.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Top gloss highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.beginPath();
+      ctx.moveTo(15, -6.2);
+      ctx.quadraticCurveTo(33, -5.5, 42, -1);
+      ctx.lineTo(17, -2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Front headlight & rear taillight
+      ctx.fillStyle = '#FFE082';
+      ctx.beginPath();
+      ctx.ellipse(45.5, 1, 3.2, 2.6, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#D92D20';
+      ctx.beginPath();
+      ctx.roundRect(-46, -2, 3.5, 5, 1.5);
+      ctx.fill();
+
+      // Wide sporty alloy wheels
+      [-33, 33].forEach((wx) => {
         ctx.save();
-        ctx.translate(wx, 10);
+        ctx.translate(wx, 10.5);
         ctx.rotate(st.wheelSpin);
-        ctx.fillStyle = '#2B231D';
+
+        // Tire rubber
+        ctx.fillStyle = '#241E19';
         ctx.beginPath();
         ctx.arc(0, 0, WHEEL_R, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#DCD2C0';
-        ctx.beginPath();
-        ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#7D7165';
+
+        // Subtle tread marks
+        ctx.strokeStyle = '#3B322A';
         ctx.lineWidth = 2;
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * (WHEEL_R - 3), Math.sin(a) * (WHEEL_R - 3));
+          ctx.lineTo(Math.cos(a) * WHEEL_R, Math.sin(a) * WHEEL_R);
+          ctx.stroke();
+        }
+
+        // Bright alloy rim
+        ctx.fillStyle = '#EBE3D5';
         ctx.beginPath();
-        ctx.moveTo(-5, 0);
-        ctx.lineTo(5, 0);
-        ctx.stroke();
+        ctx.arc(0, 0, 7.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 5-spoke center
+        ctx.strokeStyle = '#6E6257';
+        ctx.lineWidth = 1.8;
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * -5.8, Math.sin(a) * -5.8);
+          ctx.lineTo(Math.cos(a) * 5.8, Math.sin(a) * 5.8);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#F26B5B';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.restore();
       });
 
@@ -607,7 +715,7 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
           width={LOGICAL_W}
           height={LOGICAL_H}
           className="block h-auto w-full touch-none select-none"
-          aria-label="Minijuego de auto por colinas"
+          aria-label="Minijuego Colinas"
         />
 
         {phase === 'ready' && (
@@ -617,7 +725,7 @@ export function HillClimbGame({ species, petName, onExit }: HillClimbGameProps) 
                 Colinas con {petName}
               </p>
               <p className="mt-1 text-xs text-[#6E6257] dark:text-[#A7B0C0]">
-                Recoge gasolina roja, evita rocas y no te vuelques
+                Recoge gasolina roja, esquiva rocas y disfruta el camino
               </p>
               <button
                 type="button"

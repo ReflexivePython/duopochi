@@ -49,7 +49,7 @@ const GAME_CATALOG: Array<{
   },
   {
     id: 'hillclimb',
-    title: 'Colinas 2.5D',
+    title: 'Colinas',
     subtitle: 'Recoge gasolina y supera rocas sin volcar',
     icon: Car,
     btnClass: 'bubble-btn-amber',

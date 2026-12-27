@@ -1,85 +1,33 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Heart, LogOut, RotateCcw } from 'lucide-react';
 import { motion } from 'motion/react';
 import { gameSfx } from '@/lib/games/sound-fx';
 import { PetAvatar2D } from './pet-avatar-2d';
 import type { PetSpecies } from '@/types/pet';
 
-type IngredientId =
-  | 'bun-bottom'
-  | 'lettuce'
-  | 'tomato'
-  | 'patty'
-  | 'cheese'
-  | 'onion'
-  | 'bun-top';
+type IngredientId = 'bun' | 'lettuce' | 'tomato' | 'patty' | 'cheese' | 'onion';
 
 interface IngredientDef {
   id: IngredientId;
   label: string;
-  heightClass: string;
-  styleClass: string;
 }
 
 const INGREDIENTS: IngredientDef[] = [
-  {
-    id: 'bun-bottom',
-    label: 'Pan base',
-    heightClass: 'h-5',
-    styleClass:
-      'rounded-b-[14px] rounded-t-[6px] bg-gradient-to-b from-[#F2C379] to-[#D49746] border-2 border-[#B87D30]',
-  },
-  {
-    id: 'lettuce',
-    label: 'Lechuga',
-    heightClass: 'h-3.5',
-    styleClass:
-      'rounded-full bg-gradient-to-b from-[#6ED684] to-[#41B35C] border-2 border-[#2D8B44]',
-  },
-  {
-    id: 'tomato',
-    label: 'Tomate',
-    heightClass: 'h-3.5',
-    styleClass:
-      'rounded-[8px] bg-gradient-to-b from-[#FF6B5C] to-[#DE4233] border-2 border-[#B02C20]',
-  },
-  {
-    id: 'patty',
-    label: 'Carne',
-    heightClass: 'h-5',
-    styleClass:
-      'rounded-[10px] bg-gradient-to-b from-[#8A5035] to-[#633622] border-2 border-[#472415]',
-  },
-  {
-    id: 'cheese',
-    label: 'Queso',
-    heightClass: 'h-3',
-    styleClass:
-      'rounded-[6px] bg-gradient-to-b from-[#FFD859] to-[#F2B11B] border-2 border-[#C78A0A]',
-  },
-  {
-    id: 'onion',
-    label: 'Cebolla',
-    heightClass: 'h-3',
-    styleClass:
-      'rounded-full bg-gradient-to-b from-[#EBD6F7] to-[#C99EE3] border-2 border-[#9B6FB8]',
-  },
-  {
-    id: 'bun-top',
-    label: 'Pan tapa',
-    heightClass: 'h-7',
-    styleClass:
-      'rounded-t-[26px] rounded-b-[6px] bg-gradient-to-b from-[#F7CD88] to-[#DB9D48] border-2 border-[#B87D30]',
-  },
+  { id: 'bun', label: 'Pan' },
+  { id: 'lettuce', label: 'Lechuga' },
+  { id: 'tomato', label: 'Tomate' },
+  { id: 'patty', label: 'Carne' },
+  { id: 'cheese', label: 'Queso' },
+  { id: 'onion', label: 'Cebolla' },
 ];
 
 const MIDDLE_POOL: IngredientId[] = ['lettuce', 'tomato', 'patty', 'cheese', 'onion'];
 const STORAGE_KEY = 'duopochi-burger-best';
 
-function getIngredient(id: IngredientId): IngredientDef {
-  return INGREDIENTS.find((item) => item.id === id) ?? INGREDIENTS[0];
+function getIngredientLabel(id: IngredientId): string {
+  return INGREDIENTS.find((item) => item.id === id)?.label ?? id;
 }
 
 function generateOrder(completedCount: number): IngredientId[] {
@@ -89,7 +37,7 @@ function generateOrder(completedCount: number): IngredientId[] {
     const pick = MIDDLE_POOL[Math.floor(Math.random() * MIDDLE_POOL.length)];
     middle.push(pick);
   }
-  return ['bun-bottom', ...middle, 'bun-top'];
+  return ['bun', ...middle, 'bun'];
 }
 
 function loadBest(): number {
@@ -101,6 +49,168 @@ function loadBest(): number {
   }
 }
 
+/**
+ * Richly textured 2.5D food layer visuals built from layered CSS geometry.
+ */
+function IngredientArt({
+  id,
+  bunSide = 'top',
+  compact = false,
+}: {
+  id: IngredientId;
+  bunSide?: 'top' | 'bottom';
+  compact?: boolean;
+}) {
+  const widthClass = compact ? 'w-10' : 'w-full';
+
+  if (id === 'bun') {
+    if (bunSide === 'bottom') {
+      return (
+        <div className={`relative ${widthClass} ${compact ? 'h-3' : 'h-6'} select-none`}>
+          {/* Toasted cut top rim */}
+          <div className="absolute inset-x-0 top-0 h-[36%] rounded-full border border-[#B97D32] bg-gradient-to-b from-[#FCE0A6] to-[#E9B664]" />
+          {/* Golden base heel with subtle baked crumb texture */}
+          <div className="absolute inset-x-[1px] bottom-0 h-[82%] overflow-hidden rounded-b-[14px] rounded-t-[4px] border-2 border-[#A66E24] bg-gradient-to-b from-[#EAB45C] via-[#D8953E] to-[#BF7B28] shadow-[inset_0_2px_3px_rgba(255,244,210,0.45)]">
+            <span className="absolute left-[18%] top-[40%] h-1 w-1 rounded-full bg-[#B06C1E]/55" />
+            <span className="absolute left-[46%] top-[56%] h-1 w-1 rounded-full bg-[#B06C1E]/45" />
+            <span className="absolute right-[22%] top-[36%] h-1 w-1 rounded-full bg-[#B06C1E]/50" />
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className={`relative ${widthClass} ${compact ? 'h-4' : 'h-9'} select-none`}>
+        <div className="absolute inset-0 overflow-hidden rounded-t-[999px] rounded-b-[6px] border-2 border-[#A66E24] bg-gradient-to-b from-[#FCD68E] via-[#ECA94D] to-[#C87F27] shadow-[inset_0_3px_6px_rgba(255,250,230,0.55),inset_0_-3px_5px_rgba(140,78,15,0.28)]">
+          {/* Specular brioche sheen */}
+          <div className="absolute left-[12%] top-[12%] h-[34%] w-[42%] -rotate-6 rounded-full bg-white/30 blur-[1px]" />
+          {/* Sesame seeds */}
+          <span className="absolute left-[22%] top-[28%] h-[3px] w-[5px] -rotate-12 rounded-full bg-[#FFF7DF] shadow-[0_1px_0_rgba(160,100,25,0.4)]" />
+          <span className="absolute left-[38%] top-[18%] h-[3px] w-[5px] rotate-6 rounded-full bg-[#FFF7DF] shadow-[0_1px_0_rgba(160,100,25,0.4)]" />
+          <span className="absolute left-[56%] top-[26%] h-[3px] w-[5px] rotate-12 rounded-full bg-[#FFF7DF] shadow-[0_1px_0_rgba(160,100,25,0.4)]" />
+          <span className="absolute left-[72%] top-[34%] h-[3px] w-[5px] -rotate-12 rounded-full bg-[#FFF7DF] shadow-[0_1px_0_rgba(160,100,25,0.4)]" />
+          {!compact && (
+            <>
+              <span className="absolute left-[30%] top-[48%] h-[3.5px] w-[6px] rotate-12 rounded-full bg-[#FFF7DF] shadow-[0_1px_0_rgba(160,100,25,0.4)]" />
+              <span className="absolute left-[48%] top-[42%] h-[3.5px] w-[6px] -rotate-6 rounded-full bg-[#FFF7DF] shadow-[0_1px_0_rgba(160,100,25,0.4)]" />
+              <span className="absolute left-[65%] top-[52%] h-[3.5px] w-[6px] rotate-6 rounded-full bg-[#FFF7DF] shadow-[0_1px_0_rgba(160,100,25,0.4)]" />
+              <span className="absolute left-[15%] top-[56%] h-[3.5px] w-[5.5px] -rotate-12 rounded-full bg-[#FFF7DF] shadow-[0_1px_0_rgba(160,100,25,0.4)]" />
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (id === 'lettuce') {
+    return (
+      <div className={`relative flex items-center justify-center ${widthClass} ${compact ? 'h-3' : 'h-5'} select-none`}>
+        {/* Back dark ruffled leaf layer */}
+        <div className="flex w-full items-center justify-between -space-x-2">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span
+              key={i}
+              className={`block flex-1 rounded-full border border-[#247D3B] bg-gradient-to-b from-[#7EE691] via-[#4DC466] to-[#2E9847] ${
+                compact ? 'h-2.5' : i % 2 === 0 ? 'h-4 translate-y-[2px]' : 'h-4.5 -translate-y-[1px]'
+              } shadow-[inset_0_2px_2px_rgba(220,255,220,0.5)]`}
+            />
+          ))}
+        </div>
+        {/* Crisp pale center vein highlights */}
+        {!compact && (
+          <div className="pointer-events-none absolute inset-x-3 top-1/2 flex -translate-y-1/2 justify-around">
+            <span className="h-1 w-4 -rotate-6 rounded-full bg-[#C7F7CB]/70" />
+            <span className="h-1 w-5 rotate-3 rounded-full bg-[#C7F7CB]/75" />
+            <span className="h-1 w-4 -rotate-3 rounded-full bg-[#C7F7CB]/65" />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (id === 'tomato') {
+    return (
+      <div
+        className={`relative ${widthClass} ${compact ? 'h-2.5' : 'h-4'} overflow-hidden rounded-[9px] border-2 border-[#A62519] bg-gradient-to-b from-[#FF6E61] via-[#E84235] to-[#C22F23] shadow-[inset_0_2px_2px_rgba(255,195,185,0.55)] select-none`}
+      >
+        {/* Juicy inner pulp band */}
+        <div className="absolute inset-x-2 top-[22%] h-[42%] rounded-full bg-[#FF8B7E]/65" />
+        {/* Golden seed pockets */}
+        <div className="absolute inset-x-3 top-1/2 flex -translate-y-1/2 items-center justify-around">
+          <span className="h-[3px] w-[5px] rounded-full bg-[#FFE28A]" />
+          <span className="h-[3px] w-[5px] rounded-full bg-[#FFE28A]" />
+          <span className="h-[3px] w-[5px] rounded-full bg-[#FFE28A]" />
+          {!compact && (
+            <>
+              <span className="h-[3px] w-[5px] rounded-full bg-[#FFE28A]" />
+              <span className="h-[3px] w-[5px] rounded-full bg-[#FFE28A]" />
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (id === 'patty') {
+    return (
+      <div
+        className={`relative ${widthClass} ${compact ? 'h-3.5' : 'h-6'} overflow-hidden rounded-[11px] border-2 border-[#3E1F12] bg-gradient-to-b from-[#9A593B] via-[#703C25] to-[#4E2818] shadow-[inset_0_2px_3px_rgba(210,145,110,0.35),inset_0_-2px_3px_rgba(30,12,5,0.45)] select-none`}
+      >
+        {/* Seared grill char marks */}
+        <div className="absolute inset-0 flex items-center justify-around px-2">
+          <span className={`block rotate-[24deg] rounded-full bg-[#2E150B]/70 ${compact ? 'h-3 w-1' : 'h-7 w-1.5'}`} />
+          <span className={`block rotate-[24deg] rounded-full bg-[#2E150B]/70 ${compact ? 'h-3 w-1' : 'h-7 w-1.5'}`} />
+          <span className={`block rotate-[24deg] rounded-full bg-[#2E150B]/70 ${compact ? 'h-3 w-1' : 'h-7 w-1.5'}`} />
+          {!compact && (
+            <span className="block h-7 w-1.5 rotate-[24deg] rounded-full bg-[#2E150B]/70" />
+          )}
+        </div>
+        {/* Savory seared speckles */}
+        <span className="absolute left-[14%] top-[28%] h-1 w-1 rounded-full bg-[#B57252]/60" />
+        <span className="absolute right-[18%] bottom-[24%] h-1 w-1 rounded-full bg-[#2B1309]/55" />
+      </div>
+    );
+  }
+
+  if (id === 'cheese') {
+    return (
+      <div className={`relative ${widthClass} ${compact ? 'h-3' : 'h-4'} select-none`}>
+        <div className="h-[72%] w-full rounded-[5px] border-2 border-[#C48208] bg-gradient-to-b from-[#FFE36E] via-[#FFC52E] to-[#E69D0B] shadow-[inset_0_2px_2px_rgba(255,252,215,0.6)]" />
+        {/* Melted cheddar drips */}
+        <span
+          className={`absolute left-[16%] top-[46%] rounded-b-full border-x-2 border-b-2 border-[#C48208] bg-gradient-to-b from-[#FFC52E] to-[#E69D0B] ${
+            compact ? 'h-1.5 w-2' : 'h-3.5 w-4'
+          }`}
+        />
+        <span
+          className={`absolute left-[54%] top-[48%] rounded-b-full border-x-2 border-b-2 border-[#C48208] bg-gradient-to-b from-[#FFC52E] to-[#E69D0B] ${
+            compact ? 'h-2 w-2.5' : 'h-4 w-5'
+          }`}
+        />
+        {!compact && (
+          <span className="absolute right-[12%] top-[46%] h-2.5 w-3.5 rounded-b-full border-x-2 border-b-2 border-[#C48208] bg-gradient-to-b from-[#FFC52E] to-[#E69D0B]" />
+        )}
+      </div>
+    );
+  }
+
+  // onion: layered translucent purple onion rings
+  return (
+    <div
+      className={`relative flex items-center justify-center -space-x-2 ${widthClass} ${compact ? 'h-2.5' : 'h-4'} select-none`}
+    >
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className={`block flex-1 rounded-full border-2 border-[#8E4BA3] bg-gradient-to-b from-[#F5E1FF] via-[#E4C2F5] to-[#C88CE0] ${
+            compact ? 'h-2.5' : 'h-3.5'
+          } shadow-[inset_0_0_0_2px_rgba(255,248,255,0.85)]`}
+        />
+      ))}
+    </div>
+  );
+}
+
 interface BurgerBuilderGameProps {
   species: PetSpecies;
   petName: string;
@@ -109,11 +219,11 @@ interface BurgerBuilderGameProps {
 
 export function BurgerBuilderGame({ species, petName, onExit }: BurgerBuilderGameProps) {
   const [order, setOrder] = useState<IngredientId[]>(() => [
-    'bun-bottom',
+    'bun',
     'patty',
     'cheese',
     'lettuce',
-    'bun-top',
+    'bun',
   ]);
   const [stack, setStack] = useState<IngredientId[]>([]);
   const [served, setServed] = useState(0);
@@ -121,6 +231,14 @@ export function BurgerBuilderGame({ species, petName, onExit }: BurgerBuilderGam
   const [hearts, setHearts] = useState(3);
   const [feedback, setFeedback] = useState<'none' | 'ok' | 'wrong'>('none');
   const [gameOver, setGameOver] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  const clearPendingTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     const saved = loadBest();
@@ -128,9 +246,11 @@ export function BurgerBuilderGame({ species, petName, onExit }: BurgerBuilderGam
       setBest(saved);
       setOrder(generateOrder(0));
     });
-  }, []);
+    return () => clearPendingTimer();
+  }, [clearPendingTimer]);
 
   const resetGame = useCallback(() => {
+    clearPendingTimer();
     setOrder(generateOrder(0));
     setStack([]);
     setServed(0);
@@ -138,7 +258,7 @@ export function BurgerBuilderGame({ species, petName, onExit }: BurgerBuilderGam
     setFeedback('none');
     setGameOver(false);
     gameSfx.tap();
-  }, []);
+  }, [clearPendingTimer]);
 
   const handlePickIngredient = (id: IngredientId) => {
     if (gameOver || feedback === 'ok') return;
@@ -149,7 +269,8 @@ export function BurgerBuilderGame({ species, petName, onExit }: BurgerBuilderGam
       setFeedback('wrong');
       const nextHearts = hearts - 1;
       setHearts(nextHearts);
-      window.setTimeout(() => setFeedback('none'), 350);
+      clearPendingTimer();
+      timerRef.current = window.setTimeout(() => setFeedback('none'), 350);
       if (nextHearts <= 0) {
         setGameOver(true);
         if (served > best) {
@@ -181,7 +302,8 @@ export function BurgerBuilderGame({ species, petName, onExit }: BurgerBuilderGam
           // ignore
         }
       }
-      window.setTimeout(() => {
+      clearPendingTimer();
+      timerRef.current = window.setTimeout(() => {
         setStack([]);
         setOrder(generateOrder(nextServed));
         setFeedback('none');
@@ -232,9 +354,9 @@ export function BurgerBuilderGame({ species, petName, onExit }: BurgerBuilderGam
 
           <ul className="mt-3 flex w-full flex-col-reverse gap-1.5">
             {order.map((ingId, idx) => {
-              const info = getIngredient(ingId);
               const done = idx < nextNeededIndex;
               const isNext = idx === nextNeededIndex && !gameOver;
+              const bunSide = idx === 0 ? 'bottom' : 'top';
               return (
                 <li
                   key={`${idx}-${ingId}`}
@@ -248,9 +370,9 @@ export function BurgerBuilderGame({ species, petName, onExit }: BurgerBuilderGam
                 >
                   <span className="flex items-center gap-2">
                     <span className="font-mono text-[10px] opacity-70">{idx + 1}</span>
-                    <span>{info.label}</span>
+                    <span>{getIngredientLabel(ingId)}</span>
                   </span>
-                  <span className={`inline-block h-2.5 w-8 ${info.styleClass}`} />
+                  <IngredientArt id={ingId} bunSide={bunSide} compact />
                 </li>
               );
             })}
@@ -265,7 +387,7 @@ export function BurgerBuilderGame({ species, petName, onExit }: BurgerBuilderGam
               : { x: 0 }
           }
           transition={{ duration: 0.3 }}
-          className="bubble-inset flex min-h-[250px] flex-col items-center justify-end rounded-[28px] p-5 sm:col-span-7"
+          className="bubble-inset flex min-h-[260px] flex-col items-center justify-end rounded-[28px] p-5 sm:col-span-7"
         >
           {feedback === 'ok' && (
             <motion.p
@@ -284,15 +406,17 @@ export function BurgerBuilderGame({ species, petName, onExit }: BurgerBuilderGam
 
           <div className="flex w-44 flex-col-reverse items-center gap-0.5">
             {stack.map((ingId, idx) => {
-              const info = getIngredient(ingId);
+              const bunSide = idx === 0 ? 'bottom' : 'top';
               return (
                 <motion.div
                   key={`${idx}-${ingId}`}
                   initial={{ y: -32, opacity: 0, scale: 0.9 }}
                   animate={{ y: 0, opacity: 1, scale: 1 }}
                   transition={{ type: 'spring', stiffness: 460, damping: 24 }}
-                  className={`w-full shadow-sm ${info.heightClass} ${info.styleClass}`}
-                />
+                  className="w-full"
+                >
+                  <IngredientArt id={ingId} bunSide={bunSide} />
+                </motion.div>
               );
             })}
           </div>
@@ -333,17 +457,17 @@ export function BurgerBuilderGame({ species, petName, onExit }: BurgerBuilderGam
         )}
       </div>
 
-      {/* Ingredient Tray */}
-      <div className="grid w-full max-w-2xl grid-cols-3 gap-2 sm:grid-cols-7">
+      {/* Ingredient Tray (single unified Pan + 5 fillings) */}
+      <div className="grid w-full max-w-2xl grid-cols-3 gap-2 sm:grid-cols-6">
         {INGREDIENTS.map((ing) => (
           <button
             key={ing.id}
             type="button"
             disabled={gameOver || feedback === 'ok'}
             onClick={() => handlePickIngredient(ing.id)}
-            className="bubble-btn bubble-btn-cream flex min-h-[60px] flex-col items-center justify-center gap-1.5 rounded-[18px] px-2 py-2 text-center disabled:opacity-60"
+            className="bubble-btn bubble-btn-cream flex min-h-[64px] flex-col items-center justify-center gap-1.5 rounded-[18px] px-2 py-2 text-center disabled:opacity-60"
           >
-            <span className={`block h-3 w-10 ${ing.styleClass}`} />
+            <IngredientArt id={ing.id} bunSide="top" compact />
             <span className="text-[11px] font-semibold leading-tight text-[#2B231D] dark:text-[#F4EFE6] whitespace-nowrap">
               {ing.label}
             </span>
